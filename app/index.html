@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="err-banner" class="err-banner hidden">
@@ -68,6 +68,7 @@
       <div class="mini-row">
         <div><span id="home-remember">0</span><small>覚えている語（予測）</small></div>
         <div><span id="home-due-tomorrow">0</span><small>明日の復習</small></div>
+        <div><span id="home-time">0分</span><small>今日の学習時間</small></div>
         <div><span id="home-badges">0</span><small>称号</small></div>
       </div>
     </div>
@@ -121,6 +122,7 @@
         <div class="qbar">
           <div id="q-bar"></div>
           <span class="qcount"><span id="q-pos">0</span>/<span id="q-len">20</span></span>
+          <span class="qtime" aria-label="今日の学習時間">⏱ <span id="q-time">0:00</span></span>
         </div>
       </div>
       <button id="btn-q-settings" class="icon-btn" aria-label="設定">
@@ -192,6 +194,10 @@
       <div id="s-badges" class="badges"></div>
     </div>
     <div class="card">
+      <h3>最近7日の学習時間（分）</h3>
+      <div id="s-time" class="forecast"></div>
+    </div>
+    <div class="card">
       <h3>今後7日間の復習予定</h3>
       <div id="s-forecast" class="forecast"></div>
     </div>
@@ -248,9 +254,9 @@
     </div>
   </section>
 </div>
-<script src="words.js?v=10"></script>
-<script src="srs.js?v=10"></script>
-<script src="push-config.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="words.js?v=11"></script>
+<script src="srs.js?v=11"></script>
+<script src="push-config.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ button:disabled { opacity: .4; cursor: default; }
 .bar > div { height: 100%; background: var(--pri); width: 0; transition: width .3s; border-radius: 99px; }
 .progress-label { font-size: 14px; color: var(--sub); }
 .mini-row { display: flex; text-align: center; }
-.mini-row > div { flex: 1; font-size: 22px; font-weight: 800; color: #24508a; }
+.mini-row > div { flex: 1; font-size: 20px; font-weight: 800; color: #24508a; }
 .mini-row small { display: block; font-size: 12px; color: var(--sub); font-weight: 400; }
 
 /* ---------- 出題 ---------- */
@@ -63,6 +63,7 @@ button:disabled { opacity: .4; cursor: default; }
   position: relative; z-index: 1; box-shadow: 0 0 0 5px rgba(255,255,255,.35); flex: none; }
 .qbar { flex: 1; height: 18px; margin-left: -10px; background: rgba(255,255,255,.55); border-radius: 0 99px 99px 0; position: relative; }
 .qbar > div { height: 100%; width: 0; background: #fff; border-radius: 0 99px 99px 0; transition: width .4s; }
+.qtime { position: absolute; right: 12px; top: -20px; font-weight: 700; font-size: 13px; color: #fff; text-shadow: 0 0 3px rgba(40,100,170,.6); font-variant-numeric: tabular-nums; }
 .qcount { position: absolute; left: 18px; top: -20px; font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 0 3px rgba(40,100,170,.6); }
 
 .qcard-wrap { position: relative; padding-top: 30px; }
@@ -117,6 +118,9 @@ button:disabled { opacity: .4; cursor: default; }
 /* ---------- 終了・記録・設定 ---------- */
 .f-summary { margin: 16px 0; }
 .f-total { font-size: 22px; font-weight: 800; margin-bottom: 12px; }
+.f-time { color: var(--sub); margin: -4px 0 14px; font-size: 14px; }
+.f-time b { color: #24508a; font-size: 16px; }
+.fc-bar.time { background: #5cc09a; }
 .f-row { display: flex; justify-content: space-between; align-items: center; max-width: 220px; margin: 6px auto; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid2 small { display: block; color: var(--sub); font-size: 12px; }

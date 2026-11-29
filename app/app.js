@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const K = { cards: 'jun1.cards', settings: 'jun1.settings', session: 'jun1.session', log: 'jun1.log', meta: 'jun1.meta', badges: 'jun1.badges' };
+  const K = { cards: 'jun1.cards', settings: 'jun1.settings', session: 'jun1.session', log: 'jun1.log', meta: 'jun1.meta', badges: 'jun1.badges', time: 'jun1.time' };
   const DEFAULT_SETTINGS = { daily: 20, order: 'seq', autoSpeak: true, rate: 0.9, voice: '', sound: true, exam: '', pushHour: 20 };
 
   // ---------- データ ----------
@@ -19,6 +19,7 @@
   let log = load(K.log, {});
   let meta = Object.assign({ answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }, load(K.meta, {}));
   let unlocked = load(K.badges, {});
+  let timeLog = load(K.time, {}); // { 日付: 学習した秒数 }
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,13 +30,58 @@
     document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
     $('view-' + name).classList.remove('hidden');
     window.scrollTo(0, 0);
-    if (name === 'quiz') fitViewport();
+    if (name !== 'quiz') flushTime();
+    if (name === 'quiz') { fitViewport(); lastAct = Date.now(); renderQTime(); }
     if (name === 'home') renderHome();
     if (name === 'stats') renderStats();
     if (name === 'zukan') { $('zk-sheet').classList.add('hidden'); renderZukan(); }
     if (name === 'settings') renderSettings();
   }
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
+
+  // ---------- 学習時間 ----------
+  // 出題画面を開いていて、アプリが前面にあり、最後の操作から90秒以内のあいだだけ数える
+  // （放置した時間や、別のアプリを見ている時間は入らない）
+  const IDLE_MS = 90 * 1000;
+  let lastAct = 0, lastTick = Date.now(), unsaved = 0;
+  const onQuiz = () => !$('view-quiz').classList.contains('hidden');
+  ['pointerdown', 'keydown', 'input', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  function tickTime() {
+    const now = Date.now();
+    const dt = Math.min(now - lastTick, 5000); // スリープ明けなどで一気に増えないように
+    lastTick = now;
+    if (onQuiz() && document.visibilityState === 'visible' && now - lastAct < IDLE_MS) {
+      const t = today();
+      timeLog[t] = (timeLog[t] || 0) + dt / 1000;
+      if (session && session.date === t) session.secs = (session.secs || 0) + dt / 1000;
+      unsaved += dt;
+      if (unsaved >= 15000) flushTime();
+      renderQTime();
+    }
+  }
+  function flushTime() {
+    if (!unsaved) return;
+    unsaved = 0;
+    Object.keys(timeLog).forEach((k) => { timeLog[k] = Math.round(timeLog[k] * 10) / 10; });
+    localStorage.setItem(K.time, JSON.stringify(timeLog));
+    if (session) localStorage.setItem(K.session, JSON.stringify(session));
+  }
+  setInterval(tickTime, 1000);
+  document.addEventListener('visibilitychange', () => { lastTick = Date.now(); if (document.visibilityState !== 'visible') flushTime(); });
+  window.addEventListener('pagehide', flushTime);
+  function fmtTime(sec) {
+    const m = Math.floor((sec || 0) / 60);
+    if (m === 0 && sec >= 1) return Math.floor(sec) + '秒';
+    if (m < 60) return m + '分';
+    return Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '');
+  }
+  function clock(sec) {
+    const s = Math.floor(sec || 0);
+    const p = (n) => String(n).padStart(2, '0');
+    return s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60) : Math.floor(s / 60) + ':' + p(s % 60);
+  }
+  function renderQTime() { const el = $('q-time'); if (el) el.textContent = clock(timeLog[today()]); }
+  function weekSecs(t) { let s = 0; for (let i = 0; i < 7; i++) s += timeLog[SRS.addDays(t, -i)] || 0; return s; }
 
   // ---------- 出題リストを作る ----------
   function dueList(t) {
@@ -101,6 +147,7 @@
     $('home-due-tomorrow').textContent = vals.filter((c) => c.due && c.due <= tm).length - dueTodayAfterSession();
     $('home-remember').textContent = Math.round(rememberedCount());
     $('home-badges').textContent = Object.keys(unlocked).length;
+    $('home-time').textContent = fmtTime(timeLog[today()]);
     renderTree();
     $('pace-card').innerHTML = paceHtml(true);
   }
@@ -524,11 +571,13 @@
 
   function finish() {
     cur = null;
+    flushTime();
     const first = session.results.filter((r) => !r.retry);
     const cnt = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     first.forEach((r) => cnt[r.grade]++);
     $('f-summary').innerHTML =
       '<div class="f-total">' + first.length + '問 解きました</div>' +
+      '<div class="f-time">今回の学習時間 <b>' + fmtTime(session.secs) + '</b>（今日の合計 ' + fmtTime(timeLog[today()]) + '）</div>' +
       [5, 4, 3, 2, 1].map((g) => '<div class="f-row"><span class="grade g' + g + '">' + SRS.GRADE_LABEL[g] + '</span><b>' + cnt[g] + '</b></div>').join('');
     show('finish');
   }
@@ -665,6 +714,9 @@
       ['習得（記憶の強さ21日以上）', vals.filter(SRS.isLearned).length],
       ['今の記憶率（予測・平均）', vals.length ? Math.round(100 * vals.reduce((s, c) => s + (SRS.retention(c, t) || 0), 0) / vals.length) + '%' : '-'],
       ['今日の期限', vals.filter((c) => c.due && c.due <= t).length],
+      ['今日の学習時間', fmtTime(timeLog[t])],
+      ['最近7日の学習時間', fmtTime(weekSecs(t))],
+      ['累計学習時間', fmtTime(Object.values(timeLog).reduce((a, b) => a + b, 0))],
       ['学習した日数（合計）', Object.keys(log).length + '日'],
       ['今日解いた数', log[t] || 0],
       ['累計解答数', Object.values(log).reduce((a, b) => a + b, 0)],
@@ -682,6 +734,15 @@
     const max = Math.max(1, ...days.map((d) => d[1]));
     $('s-forecast').innerHTML = days.map(([l, n]) =>
       '<div class="fc"><div class="fc-bar" style="height:' + (80 * n) / max + 'px"></div><b>' + n + '</b><small>' + l + '</small></div>').join('');
+
+    const past = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = SRS.addDays(t, -i);
+      past.push([i === 0 ? '今日' : d.slice(5).replace('-', '/'), timeLog[d] || 0]);
+    }
+    const pmax = Math.max(60, ...past.map((d) => d[1]));
+    $('s-time').innerHTML = past.map(([l, sec]) =>
+      '<div class="fc"><div class="fc-bar time" style="height:' + (80 * sec) / pmax + 'px"></div><b>' + Math.floor(sec / 60) + '</b><small>' + l + '</small></div>').join('');
 
     const weak = WORDS.filter((w) => SRS.isWeak(cards[w.no])).sort((a, b) => cards[b.no].lapses - cards[a.no].lapses || cards[a.no].ease - cards[b.no].ease);
     $('s-weak').innerHTML = weak.length ? weak.map((w) =>
@@ -733,7 +794,7 @@
   $('btn-test-voice').addEventListener('click', () => speak('This is how the example sentences will sound.'));
 
   $('btn-export').addEventListener('click', () => {
-    const data = { app: 'jun1-drill', version: 1, exported: new Date().toISOString(), cards, settings, log, session, meta, badges: unlocked };
+    const data = { app: 'jun1-drill', version: 1, exported: new Date().toISOString(), cards, settings, log, session, meta, badges: unlocked, time: timeLog };
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -751,7 +812,8 @@
         if (d.app !== 'jun1-drill' || typeof d.cards !== 'object') throw new Error('形式がちがいます');
         if (!confirm('今の学習記録を、このファイルの内容で置き換えます。よろしいですか？')) return;
         cards = d.cards; settings = Object.assign({}, DEFAULT_SETTINGS, d.settings || {}); log = d.log || {}; session = d.session || null;
-        meta = Object.assign({ answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }, d.meta || {}); unlocked = d.badges || {};
+        meta = Object.assign({ answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }, d.meta || {}); unlocked = d.badges || {}; timeLog = d.time || {};
+        localStorage.setItem(K.time, JSON.stringify(timeLog));
         save(K.meta, meta); save(K.badges, unlocked);
         save(K.cards, cards); save(K.settings, settings); save(K.log, log); save(K.session, session);
         alert('読み込みました');
@@ -763,7 +825,8 @@
   });
   $('btn-reset').addEventListener('click', () => {
     if (!confirm('学習記録をすべて消します。元に戻せません。よろしいですか？')) return;
-    cards = {}; log = {}; session = null; meta = { answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }; unlocked = {};
+    cards = {}; log = {}; session = null; meta = { answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }; unlocked = {}; timeLog = {}; unsaved = 0;
+    localStorage.setItem(K.time, JSON.stringify(timeLog));
     save(K.meta, meta); save(K.badges, unlocked);
     save(K.cards, cards); save(K.log, log); save(K.session, null);
     show('home');
