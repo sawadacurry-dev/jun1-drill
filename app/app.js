@@ -1,7 +1,7 @@
 (function () {
   'use strict';
-  const K = { cards: 'jun1.cards', settings: 'jun1.settings', session: 'jun1.session', log: 'jun1.log', meta: 'jun1.meta', badges: 'jun1.badges', time: 'jun1.time' };
-  const DEFAULT_SETTINGS = { daily: 20, order: 'seq', autoSpeak: true, rate: 0.9, voice: '', sound: true, exam: '', pushHour: 20 };
+  const K = { cards: 'jun1.cards', settings: 'jun1.settings', session: 'jun1.session', log: 'jun1.log', meta: 'jun1.meta', badges: 'jun1.badges', time: 'jun1.time', quota: 'jun1.quota' };
+  const DEFAULT_SETTINGS = { daily: 20, order: 'seq', autoSpeak: true, rate: 0.9, voice: '', sound: true, exam: '', pushHour: 20, goalDate: '2027-01-24', goalLaps: 3 };
 
   // ---------- データ ----------
   const WORDS = (window.WORDS || []).map((w) => {
@@ -148,6 +148,7 @@
     $('home-remember').textContent = Math.round(rememberedCount());
     $('home-badges').textContent = Object.keys(unlocked).length;
     $('home-time').textContent = fmtTime(timeLog[today()]);
+    renderQuota();
     renderTree();
     $('pace-card').innerHTML = paceHtml(true);
   }
@@ -160,6 +161,92 @@
   function rememberedCount() {
     const t = today();
     return Object.values(cards).reduce((s, c) => s + (SRS.retention(c, t) || 0), 0);
+  }
+
+  // ---------- 今日のノルマ（期限までに全語を○周する） ----------
+  // 1周 = 全1,680語に1回ずつ答えること。各単語は「答えた回数（同じ日のやり直しは除く）」を周回数の上限まで数える
+  function lapProgress() {
+    const laps = settings.goalLaps;
+    return Object.values(cards).reduce((s, c) => s + Math.min(c.seen || 0, laps), 0);
+  }
+  function quotaInfo() {
+    const t = today();
+    const laps = settings.goalLaps;
+    const total = WORDS.length * laps;
+    const done = lapProgress();
+    // ノルマは1日の途中で変わらないよう、その日の最初の状態から計算する
+    const key = settings.goalDate + '|' + laps;
+    let q = load(K.quota, null);
+    if (!q || q.date !== t || q.key !== key || q.start > done) { q = { date: t, key, start: done }; localStorage.setItem(K.quota, JSON.stringify(q)); }
+    const daysLeft = settings.goalDate ? SRS.diffDays(t, settings.goalDate) + 1 : 0; // 今日と期限の日を含む
+    const remain = total - q.start;
+    const need = remain <= 0 ? 0 : daysLeft > 0 ? Math.ceil(remain / daysLeft) : null;
+    const lapCounts = [];
+    for (let i = 1; i <= laps; i++) lapCounts.push(Object.values(cards).filter((c) => (c.seen || 0) >= i).length);
+    return { laps, total, done, daysLeft, need, todayDone: done - q.start, lapCounts };
+  }
+  // 今日の残りの問題のうち、周回が進む問題の数
+  function sessionCountable() {
+    if (!session) return 0;
+    const seenIn = new Set();
+    return session.queue.slice(session.pos).filter((q) => {
+      if (q.retry || seenIn.has(q.no)) return false;
+      seenIn.add(q.no);
+      return ((cards[q.no] && cards[q.no].seen) || 0) < settings.goalLaps;
+    }).length;
+  }
+  function renderQuota() {
+    const el = $('quota-card');
+    if (!settings.goalDate) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const qi = quotaInfo();
+    let html = '<div class="pace-title">' + fmtDate(settings.goalDate) + 'までに' + qi.laps + '周するノルマ</div>';
+    if (qi.need === 0) {
+      html += '<div class="pace-verdict ok">' + qi.laps + '周を達成しました！ 🎉</div>';
+    } else if (qi.need == null) {
+      html += '<p class="note">期限が過ぎています。設定で次の期限を入れてください。</p>';
+    } else {
+      const left = Math.max(0, qi.need - qi.todayDone);
+      const pct = Math.min(100, (100 * qi.todayDone) / qi.need);
+      html += '<div class="quota-main"><div><small>今日のノルマ</small><b>' + qi.need + '</b><small>語</small></div>' +
+        '<div class="quota-done"><small>今日すんだ数</small><b>' + qi.todayDone + '</b><small>語</small></div></div>' +
+        '<div class="bar quota-bar"><div style="width:' + pct + '%"></div></div>' +
+        '<div class="quota-sub">' + (left === 0 ? '今日のノルマ達成！ おつかれさまでした' : 'あと <b>' + left + '</b> 語') +
+        '<span>期限まで残り ' + qi.daysLeft + ' 日（' + fmtDate(settings.goalDate) + 'を含む）</span></div>';
+      const short = left - sessionCountable();
+      if (short > 0) html += '<button id="btn-quota-add" class="secondary">ノルマまで ' + short + ' 問を今日の問題に追加</button>';
+    }
+    html += '<div class="laps">' + qi.lapCounts.map((n, i) =>
+      '<div class="lap"><span>' + (i + 1) + '周目</span><div class="bar"><div style="width:' + (100 * n) / WORDS.length + '%"></div></div><b>' + n + '</b></div>').join('') + '</div>';
+    el.innerHTML = html;
+    const b = $('btn-quota-add');
+    if (b) b.addEventListener('click', () => {
+      const n = Math.max(0, qi.need - qi.todayDone) - sessionCountable();
+      const added = extendForQuota(n);
+      if (!added) toast('今日はこれ以上出せる単語がありません。');
+      else if (added < n) toast(added + ' 問だけ追加しました（出せる単語がこれで全部です）。');
+      renderHome();
+    });
+  }
+  // ノルマ用に問題を足す：期限の来た復習 → 新出 → まだ周回が足りない単語を期限の近い順に（少し早めの復習）
+  function extendForQuota(n) {
+    ensureSession();
+    if (n <= 0) return 0;
+    const inQueue = new Set(session.queue.slice(session.pos).filter((q) => !q.retry).map((q) => q.no));
+    const { reviews, news } = pick(n, inQueue);
+    const add = reviews.map((no) => ({ no, kind: 'review' })).concat(news.map((no) => ({ no, kind: 'new' })));
+    add.forEach((q) => inQueue.add(q.no));
+    if (add.length < n) {
+      const t = today();
+      // 今日もう答えた単語は除く（同じ日に何度も解いても記憶は強くならないため）
+      const early = WORDS.filter((w) => cards[w.no] && !inQueue.has(w.no) && cards[w.no].last !== t && (cards[w.no].seen || 0) < settings.goalLaps)
+        .sort((a, b) => (cards[a.no].due || '').localeCompare(cards[b.no].due || ''))
+        .slice(0, n - add.length).map((w) => ({ no: w.no, kind: 'review' }));
+      add.push(...early);
+    }
+    session.queue.push(...add);
+    save(K.session, session);
+    return add.length;
   }
 
   // ---------- 記憶の木 ----------
@@ -755,6 +842,8 @@
     $('set-daily').value = settings.daily;
     $('set-order').value = settings.order;
     $('set-exam').value = settings.exam || '';
+    $('set-goal-date').value = settings.goalDate || '';
+    $('set-goal-laps').value = settings.goalLaps;
     $('set-autospeak').checked = settings.autoSpeak;
     $('set-sound').checked = settings.sound;
     $('set-rate').value = settings.rate;
@@ -787,6 +876,8 @@
     if (session && session.date === today() && session.pos === 0) { session = null; save(K.session, null); }
   });
   $('set-exam').addEventListener('change', (e) => { settings.exam = e.target.value || ''; saveSettings(); });
+  $('set-goal-date').addEventListener('change', (e) => { settings.goalDate = e.target.value || ''; saveSettings(); });
+  $('set-goal-laps').addEventListener('change', (e) => { settings.goalLaps = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 3)); e.target.value = settings.goalLaps; saveSettings(); });
   $('set-autospeak').addEventListener('change', (e) => { settings.autoSpeak = e.target.checked; saveSettings(); });
   $('set-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) sfx.ok(); });
   $('set-rate').addEventListener('input', (e) => { settings.rate = Number(e.target.value); $('rate-val').textContent = '×' + settings.rate.toFixed(2); saveSettings(); });
@@ -813,7 +904,7 @@
         if (!confirm('今の学習記録を、このファイルの内容で置き換えます。よろしいですか？')) return;
         cards = d.cards; settings = Object.assign({}, DEFAULT_SETTINGS, d.settings || {}); log = d.log || {}; session = d.session || null;
         meta = Object.assign({ answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }, d.meta || {}); unlocked = d.badges || {}; timeLog = d.time || {};
-        localStorage.setItem(K.time, JSON.stringify(timeLog));
+        localStorage.setItem(K.time, JSON.stringify(timeLog)); localStorage.removeItem(K.quota);
         save(K.meta, meta); save(K.badges, unlocked);
         save(K.cards, cards); save(K.settings, settings); save(K.log, log); save(K.session, session);
         alert('読み込みました');
@@ -826,7 +917,7 @@
   $('btn-reset').addEventListener('click', () => {
     if (!confirm('学習記録をすべて消します。元に戻せません。よろしいですか？')) return;
     cards = {}; log = {}; session = null; meta = { answers: 0, perfects: 0, recovered: 0, run: 0, bestRun: 0 }; unlocked = {}; timeLog = {}; unsaved = 0;
-    localStorage.setItem(K.time, JSON.stringify(timeLog));
+    localStorage.setItem(K.time, JSON.stringify(timeLog)); localStorage.removeItem(K.quota);
     save(K.meta, meta); save(K.badges, unlocked);
     save(K.cards, cards); save(K.log, log); save(K.session, null);
     show('home');

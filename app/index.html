@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="err-banner" class="err-banner hidden">
@@ -57,6 +57,7 @@
       <button id="btn-start" class="primary big">スタート</button>
       <button id="btn-more" class="secondary hidden">もう10問やる</button>
     </div>
+    <div id="quota-card" class="card pace-card quota-card"></div>
     <div class="card tree-card">
       <div class="tree-head"><b id="tree-stage">芽</b><span id="tree-sub" class="note"></span></div>
       <div id="tree" class="tree"></div>
@@ -218,6 +219,14 @@
       <label>試験日（合格までのペース予測に使います）
         <input id="set-exam" type="date">
       </label>
+      <label>ノルマの期限（この日までに全語を○周する）
+        <input id="set-goal-date" type="date">
+      </label>
+      <label>ノルマの周回数
+        <select id="set-goal-laps">
+          <option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="4">4周</option><option value="5">5周</option>
+        </select>
+      </label>
       <label>新しい単語の出し方
         <select id="set-order">
           <option value="seq">リストの順番どおり</option>
@@ -254,9 +263,9 @@
     </div>
   </section>
 </div>
-<script src="words.js?v=11"></script>
-<script src="srs.js?v=11"></script>
-<script src="push-config.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="words.js?v=12"></script>
+<script src="srs.js?v=12"></script>
+<script src="push-config.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

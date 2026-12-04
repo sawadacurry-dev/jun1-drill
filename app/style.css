@@ -212,6 +212,21 @@ button:disabled { opacity: .4; cursor: default; }
 .pace-title { font-weight: 800; color: #24508a; margin-bottom: 8px; }
 .pace-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eef3f9; font-size: 14px; }
 .pace-row span { color: var(--sub); }
+.quota-main { display: flex; gap: 12px; text-align: center; }
+.quota-main > div { flex: 1; }
+.quota-main small { display: block; font-size: 12px; color: var(--sub); }
+.quota-main b { font-size: 34px; font-weight: 800; color: #24508a; line-height: 1.2; }
+.quota-main .quota-done b { color: #17a06a; }
+.quota-bar { margin: 10px 0 6px; }
+.quota-bar > div { background: #5cc09a !important; }
+.quota-sub { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+.quota-sub span { color: var(--sub); font-size: 12px; }
+.quota-card .secondary { width: 100%; margin-top: 10px; }
+.laps { margin-top: 12px; display: grid; gap: 6px; }
+.lap { display: grid; grid-template-columns: 48px 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
+.lap span { color: var(--sub); }
+.lap b { text-align: right; font-size: 13px; }
+.lap .bar { margin: 0; height: 8px; }
 .pace-verdict { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
 .pace-verdict.ok { background: #e3f6ec; color: #17734f; }
 .pace-verdict.ng { background: #fff3e0; color: #9a5b00; }
